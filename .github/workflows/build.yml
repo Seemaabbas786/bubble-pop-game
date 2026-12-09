@@ -1,0 +1,51 @@
+name: Build Bubble Pop APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Bubble_Pop_Android_Project.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get files
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: |
+          unzip -q Bubble_Pop_Android_Project.zip -d extracted
+          SETTINGS=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "Gradle project not found in ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          APK=$(find . -path '*/build/outputs/apk/debug/*.apk' -type f | head -1)
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/BubblePop-debug.apk"
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BubblePop-APK
+          path: BubblePop-debug.apk
